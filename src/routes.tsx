@@ -2,6 +2,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { useApp } from "@/lib/store";
 import LoginPage, { NotFoundPage, UnauthorizedPage } from "@/pages/auth/Login";
+import StaffSignupPage from "@/pages/auth/StaffSignup";
+import SetPasswordPage from "@/pages/auth/SetPassword";
 import AdminDashboard from "@/pages/admin/Dashboard";
 import DepartmentsPage, { DepartmentDetailsPage } from "@/pages/admin/Departments";
 import AdminStaffPage from "@/pages/admin/Staff";
@@ -43,6 +45,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/staff-signup" element={<StaffSignupPage />} />
+      <Route path="/set-password" element={<SetPasswordPage />} />
       <Route path="/forgot-password" element={<LoginPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
 

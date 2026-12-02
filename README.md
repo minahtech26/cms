@@ -19,8 +19,8 @@ This repository contains **two complementary layers**:
 | --- | --- | --- |
 | Application UI + all academic workflows (CRUD, validation, permissions, audit) | **Implemented and build-verified** | `src/` |
 | Typed demo repository (browser-persisted, only when Supabase is not configured) | **Implemented** | `src/lib/seed.ts`, `src/lib/store.tsx` |
-| PostgreSQL schema, constraints, triggers, RLS and Storage policies | **Base applied; apply the live-workflow migration** | `supabase/migrations/` |
-| Staff Auth invitations and student portal identity provisioning | **Server-side Edge Functions** | `supabase/functions/provision-staff/`, `provision-student/` |
+| PostgreSQL schema, constraints, triggers, RLS and Storage policies | **Base applied; apply the live-workflow and staff-application migrations** | `supabase/migrations/` |
+| Staff applications, approval/invitations and student portal identity provisioning | **Server-side Edge Functions** | `supabase/functions/` |
 | Student roll-number + DOB sign-in (PBKDF2, throttling, one-time Auth token) | **Server-side Edge Function, wired to login** | `supabase/functions/student-portal-sign-in/` |
 | Staff/admin/student Supabase Auth and RLS-scoped data workflows | **Integrated; requires migrations, Edge Functions, env vars and real accounts** | `src/lib/`, `src/pages/` |
 
@@ -77,7 +77,7 @@ The demo repository can be reset from **Administrator → Institution settings �
 | --- | --- | --- | --- | --- |
 | Institutional dashboards & analytics | ✓ | dept | assigned | own |
 | Departments create / activate / appoint HOD | ✓ | – | – | – |
-| Staff provisioning & deactivation | ✓ | – | – | – |
+| Staff applications, approval, department assignment & deactivation | ✓ | – | – | – |
 | Student directory / profile | read all | own dept (write) | academic need only | own only |
 | Subjects | oversight | own dept CRUD | read allocated | read enrolled |
 | Staff–subject allocation | oversight | own dept | – | – |
@@ -102,6 +102,9 @@ dates of birth and inaccessible accounts. Five failures within 60 seconds produc
 - Live institutional dashboard (departments, students, staff, HODs, attendance, performance).
 - Department CRUD, unique-code enforcement, HOD appointment/demotion, activation.
 - Staff provisioning, editing, department/role assignment, deactivation, filters, CSV.
+- Review of public staff applications; approval assigns an active department and sends a secure
+  Auth invitation before the new staff member can access the portal.
+- Separate staff application and invitation password setup pages (`/staff-signup`, `/set-password`).
 - Institution-wide student directory with department/semester/year/status filters and CSV.
 - Full student profile: academic snapshot, sensitive-field gating, attendance & marks history.
 - Academic year lifecycle (exactly one current session), institution identity, attendance policy,
@@ -189,20 +192,27 @@ supabase/
 6. Create the three private Storage buckets (the base migration does this) and keep them **private**.
    Path convention: `department_id/subject_id/filename`.
 7. In Supabase Auth, enable the Email provider and set the production Site URL plus allowed redirect
-   URLs (include your production origin and any local development origin). These must match the
-   `SITE_URL` and `PORTAL_ALLOWED_ORIGIN` values below.
+   URLs (include your production origin and `/set-password`, plus local equivalents for development).
+   These must match the `SITE_URL` and `PORTAL_ALLOWED_ORIGIN` values below.
 8. Deploy the trusted provisioning and student sign-in functions and set server-only secrets:
    ```bash
    supabase functions deploy provision-staff
    supabase functions deploy provision-student
    supabase functions deploy student-portal-sign-in --no-verify-jwt
+   supabase functions deploy submit-staff-application
+   supabase functions deploy review-staff-application
    supabase secrets set SITE_URL="https://app.example.com" PORTAL_ALLOWED_ORIGIN="https://app.example.com" PORTAL_HASH_PEPPER="<long-random-value>"
    ```
-9. Create trusted admin Auth users and matching `profiles` rows. The admin screen provisions staff
-   through the Edge Function; HOD/admin student admission provisions the student Auth identity,
-   `profiles`, `students` and PBKDF2 credential on the server. Existing student records created
-   before this integration need a one-time trusted provisioning/backfill before those students can
-   use the portal.
+9. Apply `20261202000000_staff_application_review.sql` after the live workflow migration. This also
+   installs the non-recursive attendance-session read policy. Staff can submit their details from
+   `/staff-signup`; applications remain inaccessible to the public after
+   submission. An active admin reviews the application, assigns an active department and approves
+   it. Approval creates the staff Auth invitation, profile and staff details; the applicant sets a
+   password from the email invitation and can sign in only after approval. Applicants cannot choose
+   their role or grant themselves access. Admins may also continue to provision trusted staff
+   directly. HOD/admin student admission provisions the student Auth identity, `profiles`,
+   `students` and PBKDF2 credential on the server. Existing student records created before this
+   integration need a one-time trusted provisioning/backfill before those students can use the portal.
 10. Review `student_credentials` and `login_attempts`: both have RLS enabled and **no policies**, so
    they are accessible only to the service role.
 
@@ -216,6 +226,8 @@ supabase/
   Marks are unique per `(assessment, student)` and validated against the assessment maximum.
 - Corrections create append-only history rows; audit logs are insert-only by trigger.
 - Private storage objects require an RLS-authorized institutional relationship.
+- Public staff applications are rate-limited by server-generated hashes, while the application
+  records and rate-limit table remain inaccessible to anonymous clients.
 - `.env.example` documents secrets; no service-role key is ever referenced in client code.
 
 ---
@@ -248,6 +260,9 @@ mark rows, with zero type errors.
 | 18 | HOD tries to delete a subject with attendance | Blocked; suggestion to deactivate |
 | 19 | Empty result sets | Purposeful empty state, never a crash |
 | 20 | Theme + mobile viewport | Readable, navigable, no horizontal page scroll |
+| 21 | Anonymous staff submits an application | Details are stored privately; no profile or portal access is created |
+| 22 | Admin approves applicant and assigns active department | Staff profile/details are created and invitation email is sent |
+| 23 | Applicant signs in before approval | No staff access; only approved/invited accounts have profiles |
 
 RLS regression tests should be repeated with real JWTs for each role after applying the migration.
 
@@ -276,10 +291,11 @@ transactional Postgres RPCs. Student DOB and private file access stay server-sid
 signed Storage URLs; no service-role key is shipped to the browser. When Supabase is not configured,
 the app uses the local demonstration repository.
 
-The code change does not operate on your Supabase project. Before production, apply the new
-`20261201000000_live_workflow_rpcs.sql` migration (the base migration is already applied), deploy all
-three Edge Functions, set server-only secrets, configure Auth URLs, create/verify trusted profiles
-and run the RLS regression checklist in §7 with real admin, HOD, staff and student accounts.
+The code change does not operate on your Supabase project. Before production, apply
+`20261201000000_live_workflow_rpcs.sql` and `20261202000000_staff_application_review.sql` after the
+base migration (the base migration is already applied), deploy all five Edge Functions, set
+server-only secrets, configure Auth URLs, create/verify trusted profiles and run the RLS regression
+checklist in §7 with real admin, HOD, staff and student accounts.
 Existing students must be provisioned through a trusted process before student login; do not insert
 Auth users or credentials from browser code. Cross-service Auth/Storage/Postgres steps include
 compensating cleanup and surface cleanup failures; verify those cases in staging as well.

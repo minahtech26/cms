@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   BadgeCheck,
   Briefcase,
   Building2,
+  CalendarDays,
   CheckCircle2,
   Edit3,
   Eye,
@@ -15,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useApp } from "@/lib/store";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { useToast } from "@/components/providers";
 import {
   Alert,
@@ -38,7 +39,21 @@ import { staffSchema, type StaffInput } from "@/schemas";
 import { formResolver } from "@/lib/form";
 import { deptCode, deptName, staffDetailFor, staffSubjectAssignments } from "@/lib/selectors";
 import { formatDate, relativeTime } from "@/lib/utils";
-import type { Profile } from "@/types";
+import type { Profile, StaffApplication } from "@/types";
+
+async function getReviewError(error: unknown): Promise<string> {
+  if (error && typeof error === "object" && "context" in error && error.context instanceof Response) {
+    try {
+      const body: unknown = await error.context.clone().json();
+      if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+        return body.error;
+      }
+    } catch {
+      // Fall back to the SDK error when the response is not JSON.
+    }
+  }
+  return error instanceof Error ? error.message : "The request failed.";
+}
 
 export default function AdminStaffPage() {
   const { db, createStaff, updateStaff, setStaffStatus } = useApp();
@@ -51,6 +66,70 @@ export default function AdminStaffPage() {
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [applications, setApplications] = useState<StaffApplication[]>([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(isSupabaseConfigured);
+  const [applicationsError, setApplicationsError] = useState<string | null>(null);
+  const [approvalTarget, setApprovalTarget] = useState<StaffApplication | null>(null);
+  const [rejectionTarget, setRejectionTarget] = useState<StaffApplication | null>(null);
+  const [approvalDepartmentId, setApprovalDepartmentId] = useState("");
+  const [reviewingApplication, setReviewingApplication] = useState(false);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!isSupabaseConfigured || !client) return;
+    let active = true;
+    const loadApplications = async () => {
+      setApplicationsLoading(true);
+      setApplicationsError(null);
+      const { data, error } = await client
+        .from("staff_applications")
+        .select("*")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
+      if (!active) return;
+      if (error) {
+        setApplicationsError(error.message);
+      } else {
+        setApplications((data ?? []) as StaffApplication[]);
+      }
+      setApplicationsLoading(false);
+    };
+    void loadApplications();
+    return () => { active = false; };
+  }, []);
+
+  const reviewApplication = async (application: StaffApplication, action: "approve" | "reject") => {
+    const client = supabase;
+    if (!client || (action === "approve" && !approvalDepartmentId)) return;
+    setReviewingApplication(true);
+    setApplicationsError(null);
+    try {
+      const { error } = await client.functions.invoke("review-staff-application", {
+        body: {
+          applicationId: application.id,
+          action,
+          ...(action === "approve" ? { departmentId: approvalDepartmentId } : {}),
+        },
+      });
+      if (error) throw new Error(await getReviewError(error));
+      setApplications((current) => current.filter((item) => item.id !== application.id));
+      setApprovalTarget(null);
+      setRejectionTarget(null);
+      toast({
+        title: action === "approve" ? "Staff application approved" : "Application rejected",
+        description: action === "approve"
+          ? `${application.full_name} was assigned to ${deptName(db, approvalDepartmentId)} and invited by email.`
+          : `${application.full_name}'s application was marked as rejected.`,
+        tone: action === "approve" ? "success" : "warning",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The request failed.";
+      setApplicationsError(message);
+      toast({ title: "Unable to review application", description: message, tone: "error" });
+    } finally {
+      setReviewingApplication(false);
+    }
+  };
 
   const form = useForm<StaffInput>({
     resolver: formResolver<StaffInput>(staffSchema),
@@ -259,6 +338,49 @@ export default function AdminStaffPage() {
         <StatCard label="Departments covered" value={new Set(staff.map((p) => p.departmentId).filter(Boolean)).size} sub="Including academic staff" icon={Building2} tone="violet" />
       </div>
 
+      {isSupabaseConfigured ? (
+        <div className="mt-4">
+          <SectionCard
+            title={<>Staff applications <Badge className="ml-2" tone={applications.length ? "amber" : "slate"}>{applications.length} pending</Badge></>}
+            description="Review applicant details, assign a department, then send an Auth invitation. Applicants have no portal access before approval."
+          >
+            {applicationsError ? <Alert className="mb-3" tone="red" title="Application list or review error">{applicationsError}</Alert> : null}
+            {applicationsLoading ? <p className="py-5 text-center text-sm text-muted">Loading applications…</p> : null}
+            {!applicationsLoading && applications.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line p-5 text-center text-sm text-muted">No pending applications.</p>
+            ) : null}
+            <div className="space-y-3">
+              {applications.map((application) => (
+                <article key={application.id} className="rounded-xl border border-line p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-ink">{application.full_name}</p>
+                      <p className="mt-0.5 text-xs text-muted">{application.email} · {application.phone}</p>
+                    </div>
+                    <Badge tone="amber" dot>Pending review</Badge>
+                  </div>
+                  <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                    <div><dt className="text-muted">Employee ID</dt><dd className="font-semibold text-ink">{application.employee_id}</dd></div>
+                    <div><dt className="text-muted">Designation</dt><dd className="font-semibold text-ink">{application.designation}</dd></div>
+                    <div><dt className="text-muted">Qualification</dt><dd className="font-semibold text-ink">{application.qualification}</dd></div>
+                    <div><dt className="text-muted">Joining date</dt><dd className="font-semibold text-ink">{formatDate(application.joining_date)}</dd></div>
+                    <div><dt className="text-muted">Preferred department</dt><dd className="font-semibold text-ink">{application.requested_department || "No preference"}</dd></div>
+                    <div className="flex items-center gap-1 text-muted"><CalendarDays className="h-3.5 w-3.5" /> Applied {formatDate(application.created_at)}</div>
+                  </dl>
+                  <div className="mt-3 flex justify-end gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setRejectionTarget(application)} disabled={reviewingApplication}>Reject</Button>
+                    <Button size="sm" icon={ShieldCheck} onClick={() => {
+                      setApprovalTarget(application);
+                      setApprovalDepartmentId(db.departments.find((department) => department.status === "active")?.id ?? "");
+                    }} disabled={reviewingApplication}>Approve & assign</Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </SectionCard>
+        </div>
+      ) : null}
+
       <div className="mt-4">
         <SectionCard title="Staff directory" description="Search, filter and manage institutional staff access." noPadding bodyClassName="">
           <DataTable
@@ -351,6 +473,57 @@ export default function AdminStaffPage() {
           </Alert>
         </form>
       </Modal>
+
+      <Modal
+        open={!!approvalTarget}
+        onClose={() => setApprovalTarget(null)}
+        title="Approve staff application"
+        description={approvalTarget ? `Approve ${approvalTarget.full_name} and choose the department for their staff access.` : undefined}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setApprovalTarget(null)}>Cancel</Button>
+            <Button
+              icon={ShieldCheck}
+              loading={reviewingApplication}
+              disabled={!approvalDepartmentId}
+              onClick={() => { if (approvalTarget) void reviewApplication(approvalTarget, "approve"); }}
+            >
+              Approve & send invitation
+            </Button>
+          </>
+        }
+      >
+        {approvalTarget ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-line bg-elevated p-3 text-sm">
+              <p className="font-semibold text-ink">{approvalTarget.full_name}</p>
+              <p className="text-muted">{approvalTarget.email} · {approvalTarget.employee_id}</p>
+            </div>
+            <Field label="Assign department" required>
+              <Select value={approvalDepartmentId} onChange={(event) => setApprovalDepartmentId(event.target.value)}>
+                <option value="">Select department…</option>
+                {db.departments.filter((department) => department.status === "active").map((department) => (
+                  <option key={department.id} value={department.id}>{department.code} · {department.name}</option>
+                ))}
+              </Select>
+            </Field>
+            <Alert tone="blue" title="What happens next">
+              The applicant is created as teaching staff and receives an email invitation to set their password. HOD privileges must be assigned separately by an administrator.
+            </Alert>
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmDialog
+        open={!!rejectionTarget}
+        onClose={() => setRejectionTarget(null)}
+        onConfirm={() => { if (rejectionTarget) void reviewApplication(rejectionTarget, "reject"); }}
+        title="Reject this staff application?"
+        message={rejectionTarget ? `Mark ${rejectionTarget.full_name}'s application as rejected? No account will be created or invited.` : ""}
+        confirmLabel="Reject application"
+        destructive
+      />
 
       <Modal
         open={!!viewing}

@@ -52,6 +52,18 @@ export const staffSchema = z
   });
 export type StaffInput = z.infer<typeof staffSchema>;
 
+export const staffApplicationSchema = z.object({
+  fullName: z.string().trim().min(3, "Enter your full name").max(120),
+  email: email,
+  phone: z.string().trim().regex(/^[+]?[\d\s().-]{7,24}$/, "Enter a valid phone number"),
+  employeeId: z.string().trim().min(3, "Enter your employee ID").max(40),
+  requestedDepartment: z.string().trim().max(120),
+  designation: z.string().trim().min(2, "Enter your designation").max(100),
+  qualification: z.string().trim().min(2, "Enter your qualification").max(160),
+  joiningDate: z.string().min(1, "Enter your joining date"),
+});
+export type StaffApplicationInput = z.infer<typeof staffApplicationSchema>;
+
 export const studentSchema = z.object({
   fullName: z.string().min(3, "Full name is required"),
   rollNumber: z

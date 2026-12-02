@@ -52,6 +52,20 @@ export interface StaffDetail {
   isHod: boolean;
 }
 
+export interface StaffApplication {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  employee_id: string;
+  requested_department: string;
+  designation: string;
+  qualification: string;
+  joining_date: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
 export interface Student {
   id: string;
   rollNumber: string;

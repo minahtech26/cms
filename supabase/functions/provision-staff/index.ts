@@ -100,7 +100,7 @@ Deno.serve(async (request) => {
   if (!department) return json({ error: "The selected department does not exist." }, 400);
 
   const { data: authUser, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: siteUrl,
+    redirectTo: `${siteUrl.replace(/\/+$/, "")}/set-password`,
     data: { full_name: fullName },
   });
   if (inviteError || !authUser.user) {

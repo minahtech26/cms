@@ -318,6 +318,13 @@ export default function LoginPage() {
               </div>
             ) : null}
 
+            {isSupabaseConfigured ? (
+              <p className="mt-5 text-center text-[11.5px] text-muted">
+                New staff member?{" "}
+                <Link to="/staff-signup" className="font-semibold text-royal hover:underline">Submit an application</Link>
+              </p>
+            ) : null}
+
             <p className="mt-4 flex items-start gap-1.5 text-[10px] leading-relaxed text-muted">
               <LockKeyhole className="mt-0.5 h-3 w-3 shrink-0" />
               Privileged accounts are provisioned by the registrar. Never share credentials; all sensitive actions are logged
