@@ -184,7 +184,8 @@ supabase/
 4. Insert reference data and appoint HODs using `supabase/seed.sql`.
 5. Apply `20261201000000_live_workflow_rpcs.sql` after the base schema. Since the base migration is
    already applied in your project, apply only this new migration; do not rerun the base schema.
-   The new migration adds transaction RPCs, content notifications and Storage policies.
+   The new migration adds transaction RPCs, content notifications, Storage policies and a
+   non-recursive attendance-session read policy required by the attendance RLS rules.
 6. Create the three private Storage buckets (the base migration does this) and keep them **private**.
    Path convention: `department_id/subject_id/filename`.
 7. In Supabase Auth, enable the Email provider and set the production Site URL plus allowed redirect

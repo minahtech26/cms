@@ -764,7 +764,7 @@ create policy schedules_write on public.class_schedules for all to authenticated
 -- correct within their scope; students have read access through records only.
 create policy sessions_select on public.attendance_sessions for select to authenticated
   using (public.is_admin() or public.is_hod_of(department_id) or staff_profile_id = auth.uid()
-    or exists (select 1 from public.attendance_records r where r.session_id = attendance_sessions.id and r.student_id = public.current_student_id()));
+    or public.is_enrolled(public.current_student_id(), subject_id));
 create policy sessions_staff_insert on public.attendance_sessions for insert to authenticated
   with check (public.teaches_subject(subject_id) and staff_profile_id = auth.uid()
     and exists (select 1 from public.subjects s where s.id = subject_id and s.department_id = department_id));

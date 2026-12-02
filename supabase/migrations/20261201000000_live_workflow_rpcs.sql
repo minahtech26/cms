@@ -77,6 +77,15 @@ create policy subjects_select on public.subjects for select to authenticated
     or public.is_enrolled(public.current_student_id(), id)
   );
 
+drop policy if exists sessions_select on public.attendance_sessions;
+create policy sessions_select on public.attendance_sessions for select to authenticated
+  using (
+    public.is_admin()
+    or public.is_hod_of(department_id)
+    or staff_profile_id = auth.uid()
+    or public.is_enrolled(public.current_student_id(), subject_id)
+  );
+
 drop policy if exists submissions_student_insert on public.assignment_submissions;
 drop policy if exists submissions_student_update on public.assignment_submissions;
 create policy submissions_staff_update on public.assignment_submissions for update to authenticated

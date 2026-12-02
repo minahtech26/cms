@@ -50,7 +50,6 @@ import { Avatar, Badge, Button, Modal, Menu, MenuItem } from "@/components/ui";
 import { notificationsFor, deptCode } from "@/lib/selectors";
 import { relativeTime, cn } from "@/lib/utils";
 import type { Role } from "@/types";
-import { isSupabaseConfigured } from "@/lib/supabase";
 
 interface NavItem {
   label: string;
@@ -163,12 +162,7 @@ const navByRole: Record<Role, NavGroup[]> = {
 };
 
 function navigationForRole(role: Role): NavGroup[] {
-  if (!isSupabaseConfigured) return navByRole[role];
-  if (role !== "admin") return [];
-  return [{
-    label: "Institution",
-    items: [{ label: "Departments", to: "/admin/departments", icon: Building2 }],
-  }];
+  return navByRole[role];
 }
 
 const roleMeta: Record<Role, { label: string; short: string; tone: "blue" | "teal" | "violet" | "amber" }> = {
@@ -509,8 +503,8 @@ function AccessModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           </p>
         </div>
         <p className="text-[10.5px] leading-relaxed text-muted">
-          {isSupabaseConfigured
-            ? "Live mode: department directory data is read from Supabase. Other academic workflows are unavailable and do not use demo records."
+          {session?.method === "supabase"
+            ? "Live mode: academic workflows use Supabase data and database-enforced role permissions."
             : "Demonstration workspace: data is stored in the browser repository so academic workflows can be exercised end-to-end. Set the Supabase environment variables documented in the README to connect the hosted backend."}
         </p>
       </div>
@@ -779,11 +773,9 @@ export function AppShell() {
 
         <main className="print-full flex-1 px-3.5 py-5 sm:px-5 lg:px-7 lg:py-6">
           <div className="mx-auto w-full max-w-[1400px]">
-            {session?.method === "supabase" ? (
+            {session?.method === "supabase" && liveDataError ? (
               <div className="mb-4 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                Live Supabase mode is active. Only the RLS-protected department directory (list, create, edit and activate)
-                is connected. Other academic workflows are intentionally unavailable and never fall back to demo data.
-                {liveDataError ? <span className="mt-1 block font-semibold">Department data could not be loaded: {liveDataError}</span> : null}
+                Live Supabase data could not be loaded: {liveDataError}
               </div>
             ) : null}
             <Outlet />

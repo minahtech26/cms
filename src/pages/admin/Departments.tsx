@@ -136,9 +136,7 @@ export default function DepartmentsPage() {
       <DashboardHero
         eyebrow="Institution structure"
         title="Department management"
-        description={isSupabaseConfigured
-          ? "Create, update and activate department records stored in Supabase."
-          : "Create academic units, appoint heads of department and monitor the operational health of every department."}
+        description="Create academic units, appoint heads of department and monitor the operational health of every department."
         chips={isSupabaseConfigured
           ? [`${db.departments.length} departments`, "Supabase · RLS enabled"]
           : [`${db.departments.length} departments`, `${unassignedHod} awaiting an HOD`, db.settings.currentAcademicYear]}
@@ -154,23 +152,15 @@ export default function DepartmentsPage() {
             />
           </>
         }
-        aside={<div className="flex gap-2.5"><Mini label="Active" value={String(departments.filter((d) => d.status === "active").length)} />{!isSupabaseConfigured ? <><Mini label="Students" value={String(db.students.length)} /><Mini label="Faculty" value={String(db.profiles.filter((p) => p.role === "staff" || p.role === "hod").length)} /></> : null}</div>}
+        aside={<div className="flex gap-2.5"><Mini label="Active" value={String(departments.filter((d) => d.status === "active").length)} /><Mini label="Students" value={String(db.students.length)} /><Mini label="Faculty" value={String(db.profiles.filter((p) => p.role === "staff" || p.role === "hod").length)} /></div>}
       />
 
-      {isSupabaseConfigured ? (
-        <Alert className="mb-4" tone="amber" title="Connected workflow: department directory">
-          Department listing, create, edit and activation use Supabase with database RLS. HOD appointments,
-          student/faculty/subject metrics, and the other academic workflows are not connected in this release;
-          they are intentionally unavailable rather than shown from demo data.
-        </Alert>
-      ) : null}
-
-      {!isSupabaseConfigured ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Departments" value={db.departments.length} sub="Across all programmes" icon={Building2} tone="blue" />
         <StatCard label="With an HOD" value={db.departments.filter((d) => d.hodId).length} sub={`${unassignedHod} need appointment`} icon={ShieldCheck} tone="teal" />
         <StatCard label="Department students" value={db.students.length} sub="Active and on-leave" icon={GraduationCap} tone="amber" />
         <StatCard label="Semester subjects" value={db.subjects.filter((s) => s.status === "active").length} sub="All departments" icon={BookOpen} tone="violet" />
-      </div> : null}
+      </div>
 
       <div className="mt-4 mb-3 flex flex-wrap items-center gap-2">
         <SearchInput value={search} onChange={setSearch} placeholder="Search departments, codes or HODs…" className="w-full sm:w-72" />
@@ -196,9 +186,9 @@ export default function DepartmentsPage() {
                 <Menu
                   trigger={<button className="rounded-lg p-1.5 text-muted hover:bg-elevated hover:text-ink" aria-label="Department actions"><MoreHorizontal className="h-4 w-4" /></button>}
                 >
-                  {!isSupabaseConfigured ? <MenuItem icon={ArrowRight} onClick={() => navigate(`/admin/departments/${department.id}`)}>View department</MenuItem> : null}
+                  <MenuItem icon={ArrowRight} onClick={() => navigate(`/admin/departments/${department.id}`)}>View department</MenuItem>
                   <MenuItem icon={Edit3} onClick={() => openEdit(department.id)}>Edit details</MenuItem>
-                  {!isSupabaseConfigured ? <MenuItem icon={UserPlus} onClick={() => { setSelectedHod(department.hodId ?? ""); setAssignOpen(department); }}>Assign HOD</MenuItem> : null}
+                  <MenuItem icon={UserPlus} onClick={() => { setSelectedHod(department.hodId ?? ""); setAssignOpen(department); }}>Assign HOD</MenuItem>
                   <MenuItem
                     icon={CheckCircle2}
                     destructive={department.status === "active"}
@@ -218,7 +208,7 @@ export default function DepartmentsPage() {
                   </div>
                   <Badge tone={department.hodId ? "green" : "amber"} dot>{department.hodId ? "Assigned" : "Vacant"}</Badge>
                 </div>
-                {!isSupabaseConfigured ? <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   {[
                     { label: "Students", value: summary.students },
                     { label: "Faculty", value: summary.staff },
@@ -229,8 +219,8 @@ export default function DepartmentsPage() {
                       <p className="text-[9px] text-muted uppercase">{metric.label}</p>
                     </div>
                   ))}
-                </div> : <p className="mt-3 rounded-lg border border-line bg-elevated/50 px-2 py-2 text-center text-[10px] text-muted">Academic counts and outcomes are not connected.</p>}
-                {!isSupabaseConfigured ? <div className="mt-3 space-y-2">
+                </div>
+                <div className="mt-3 space-y-2">
                   <div>
                     <div className="mb-1 flex items-center justify-between text-[9.5px] text-muted"><span>Attendance</span><span className="font-semibold text-ink">{summary.attendance}%</span></div>
                     <Progress value={summary.attendance} tone={summary.attendance >= 75 ? "green" : "amber"} />
@@ -239,12 +229,12 @@ export default function DepartmentsPage() {
                     <div className="mb-1 flex items-center justify-between text-[9.5px] text-muted"><span>Academic performance</span><span className="font-semibold text-ink">{summary.performance}%</span></div>
                     <Progress value={summary.performance} tone="blue" />
                   </div>
-                </div> : null}
+                </div>
                 <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5">
-                  <span className="text-[9.5px] text-muted">{isSupabaseConfigured ? "Live department record" : `${studentsInDept.filter((s) => s.status === "Active").length} active learners`}</span>
-                  {!isSupabaseConfigured ? <button onClick={() => navigate(`/admin/departments/${department.id}`)} className="flex items-center gap-1 text-[10.5px] font-semibold text-royal hover:underline">
+                  <span className="text-[9.5px] text-muted">{studentsInDept.filter((s) => s.status === "Active").length} active learners</span>
+                  <button onClick={() => navigate(`/admin/departments/${department.id}`)} className="flex items-center gap-1 text-[10.5px] font-semibold text-royal hover:underline">
                     Open <ArrowRight className="h-3 w-3" />
-                  </button> : null}
+                  </button>
                 </div>
               </div>
             </Card>
@@ -296,7 +286,7 @@ export default function DepartmentsPage() {
         </form>
       </Modal>
 
-      {!isSupabaseConfigured ? <Modal
+      <Modal
         open={!!assignOpen}
         onClose={() => setAssignOpen(null)}
         title={`Assign HOD · ${assignOpen?.code ?? ""}`}
@@ -323,7 +313,7 @@ export default function DepartmentsPage() {
             The outgoing HOD will be moved to the teaching faculty role. This action is recorded in the audit log.
           </div>
         </div>
-      </Modal> : null}
+      </Modal>
 
       <ConfirmDialog
         open={!!toggleTarget}
