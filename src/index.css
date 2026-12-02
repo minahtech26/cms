@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
+  --color-navy: #0b1730;
+  --color-navy-deep: #070f20;
+  --color-royal: #2563eb;
+  --color-sky: #38bdf8;
+  --color-teal: #0f766e;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -12px rgba(16, 24, 40, 0.1);
+  --shadow-float: 0 18px 48px -18px rgba(11, 23, 48, 0.35);
+}
+
+@theme inline {
+  --color-app: var(--app-bg);
+  --color-card: var(--app-card);
+  --color-elevated: var(--app-elevated);
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-line: var(--app-line);
+  --color-line-strong: var(--app-line-strong);
+  --color-accent: var(--app-accent);
+  --color-accent-soft: var(--app-accent-soft);
+}
+
+:root {
+  --app-bg: #f4f6fb;
+  --app-card: #ffffff;
+  --app-elevated: #f8fafc;
+  --app-ink: #0b1730;
+  --app-muted: #667085;
+  --app-line: #e6eaf2;
+  --app-line-strong: #d5dbe8;
+  --app-accent: #2563eb;
+  --app-accent-soft: #eef4ff;
+  --chart-grid: #e9edf5;
+  color-scheme: light;
+}
+
+.dark {
+  --app-bg: #070e1c;
+  --app-card: #0e1728;
+  --app-elevated: #131f34;
+  --app-ink: #edf2ff;
+  --app-muted: #94a3bd;
+  --app-line: #1e2b42;
+  --app-line-strong: #2b3a55;
+  --app-accent: #5b8cff;
+  --app-accent-soft: #12213d;
+  --chart-grid: #1d2a41;
+  color-scheme: dark;
+}
+
+* {
+  border-color: var(--app-line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--app-ink);
+  font-family: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #2563eb33;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line-strong) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--app-line-strong);
+  border-radius: 999px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.grid-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.card-surface {
+  background: var(--app-card);
+  border: 1px solid var(--app-line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--app-elevated);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(148, 163, 184, 0.16),
+    transparent
+  );
+  animation: shimmer 1.6s infinite;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-full {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  aside,
+  header {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .card-surface {
+    box-shadow: none;
+    border: 1px solid #ddd;
+  }
+}
